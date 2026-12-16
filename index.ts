@@ -1,10 +1,10 @@
-import { appendFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { knex } from '@gurbaninow/database'
 import { formatArchiveDate } from './src/date.ts'
+import { getAppToken } from './src/github-auth.ts'
 import { getSGPC } from './src/sgpc.ts'
 import { getSikhNet } from './src/sikhnet.ts'
-import { writeArchive } from './src/write-archive.ts'
+import { publishArchiveToGithub, writeArchive } from './src/write-archive.ts'
 
 const providers = {
   sgpc: { name: 'SGPC', fetchHukamnama: getSGPC },
@@ -26,7 +26,7 @@ async function fetchLatestHukamnama(source: keyof typeof providers | undefined, 
       if (hukamnama.ids.length === 0 && hukamnama.sttmIds.length === 0) {
         throw new Error(`${name} - No Shabad or STTM IDs found for ${date}.`)
       }
-      return { date, hukamnama }
+      return hukamnama
     } catch (error) {
       console.error(error)
     }
@@ -37,10 +37,11 @@ async function fetchLatestHukamnama(source: keyof typeof providers | undefined, 
 
 try {
   const {
-    values: { source, force },
+    values: { source, force, publish },
   } = parseArgs({
     options: {
       source: { type: 'string' },
+      publish: { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
     },
   })
@@ -48,11 +49,16 @@ try {
     throw new Error('--source must be sgpc or sikhnet.')
   }
 
-  const { date, hukamnama } = await fetchLatestHukamnama(source, force)
-  console.info('Writing Hukamnama to file...')
-  writeArchive(date, hukamnama, force)
-  if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `date=${date}\n`)
+  if (publish && force) {
+    throw new Error('--publish cannot be combined with --force.')
+  }
+
+  const token = publish ? await getAppToken() : undefined
+  const hukamnama = await fetchLatestHukamnama(source, force)
+  if (token) {
+    await publishArchiveToGithub(hukamnama, token)
+  } else {
+    writeArchive(hukamnama, force)
   }
   console.info('Exiting...')
 } finally {

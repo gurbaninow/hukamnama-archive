@@ -1,17 +1,14 @@
 import { Lines } from '@gurbaninow/database'
 import gurmukhiUtils from 'gurmukhi-utils'
+import { fetchProviderText } from './fetch-provider.ts'
 import { parseSGPCHtml } from './sgpc-html.ts'
 import type { Hukamnama } from './types.ts'
 
 const { firstLetters, stripEndings, toAscii, toUnicode } = gurmukhiUtils
 
 export async function getSGPC(): Promise<Hukamnama> {
-  const response = await fetch('https://hs.sgpc.net/index.php')
-  if (!response.ok) {
-    throw new Error(`SGPC - HTTP ${response.status} ${response.statusText}`)
-  }
-
-  const { mukhvaak, page, date } = parseSGPCHtml(await response.text())
+  const html = await fetchProviderText('SGPC', 'https://hs.sgpc.net/index.php')
+  const { mukhvaak, page, date } = parseSGPCHtml(html)
   const searchTerms = mukhvaak
     .map((line) => toAscii(firstLetters(stripEndings(toUnicode(line)))))
     .filter((letters) => letters.length > 3)

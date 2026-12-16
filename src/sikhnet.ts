@@ -3,15 +3,12 @@ import { isValid, parse } from 'date-fns'
 import { fromZonedTime } from 'date-fns-tz'
 import { XMLParser } from 'fast-xml-parser'
 import { AMRITSAR_TIME_ZONE } from './date.ts'
+import { fetchProviderText } from './fetch-provider.ts'
 import type { Hukamnama } from './types.ts'
 
 export async function getSikhNet(): Promise<Hukamnama> {
-  const response = await fetch('https://www.sikhnet.com/webapps/gmcws/hukam.php')
-  if (!response.ok) {
-    throw new Error(`SikhNet - HTTP ${response.status} ${response.statusText}`)
-  }
-
-  const payload: unknown = new XMLParser().parse(await response.text())
+  const xml = await fetchProviderText('SikhNet', 'https://www.sikhnet.com/webapps/gmcws/hukam.php')
+  const payload: unknown = new XMLParser().parse(xml)
   if (!payload || typeof payload !== 'object' || !('results' in payload)) {
     throw new Error('SikhNet - Missing results')
   }
